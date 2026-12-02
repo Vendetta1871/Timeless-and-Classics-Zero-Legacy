@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -139,6 +140,17 @@ public abstract class LocalPlayerMixin implements IClientPlayerGunOperator {
             tac$reload.cancelReload();
         }
         original.call(player, tac$sprint.getProcessedSprintStatus(sprinting));
+    }
+
+    /**
+     * 1.12.2: other mods start the sprint outside the vanilla {@code setSprinting} calls of {@code onLivingUpdate}
+     * wrapped above (AquaAcrobatics calls {@code startSprinting()} from its own {@code onLivingUpdate} injection), so
+     * aiming, reloading or holding the trigger did not stop the sprint. Every attempt to start sprinting goes through
+     * the same check here.
+     */
+    @ModifyVariable(method = "setSprinting(Z)V", at = @At("HEAD"), argsOnly = true)
+    public boolean tac$processSprint(boolean sprinting) {
+        return sprinting && tac$sprint.getProcessedSprintStatus(true);
     }
 
     @Inject(method = "respawnPlayer()V", at = @At("RETURN"))
