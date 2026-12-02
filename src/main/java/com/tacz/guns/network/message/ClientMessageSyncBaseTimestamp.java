@@ -34,6 +34,8 @@ public class ClientMessageSyncBaseTimestamp {
                 }
                 ShooterDataHolder dataHolder = IGunOperator.fromLivingEntity(entity).getDataHolder();
                 dataHolder.baseTimestamp = timestamp;
+                // 1.12.2: a reply held up for longer than the shot window starts another sync
+                com.tacz.guns.legacy.network.BaseTimestampSync.onReply(entity, timestamp);
                 GunMod.LOGGER.debug(MARKER, "Update server base timestamp: {}", dataHolder.baseTimestamp);
             });
         }

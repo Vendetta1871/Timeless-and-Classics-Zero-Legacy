@@ -1,9 +1,7 @@
 package com.tacz.guns.event;
 
 import com.tacz.guns.GunMod;
-import com.tacz.guns.legacy.network.PacketDistributor;
-import com.tacz.guns.network.NetworkHandler;
-import com.tacz.guns.network.message.ServerMessageSyncBaseTimestamp;
+import com.tacz.guns.legacy.network.BaseTimestampSync;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -17,7 +15,8 @@ public class SyncBaseTimestamp {
     public static void onPlayerJoinWorld(EntityJoinWorldEvent event) {
         Entity entity = event.getEntity();
         if (entity instanceof EntityPlayer player && !event.getWorld().isRemote) {
-            NetworkHandler.CHANNEL.send(PacketDistributor.PLAYER.with(() -> (EntityPlayerMP) player), new ServerMessageSyncBaseTimestamp());
+            // 1.12.2: the round trip is checked and the sync repeated when the reply was held up (see BaseTimestampSync)
+            BaseTimestampSync.send((EntityPlayerMP) player);
         }
     }
 }

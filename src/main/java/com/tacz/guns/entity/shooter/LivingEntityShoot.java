@@ -9,7 +9,6 @@ import com.tacz.guns.api.item.gun.AbstractGunItem;
 import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.config.sync.SyncConfig;
 import com.tacz.guns.network.NetworkHandler;
-import com.tacz.guns.network.message.ServerMessageSyncBaseTimestamp;
 import com.tacz.guns.network.message.event.ServerMessageGunShoot;
 import com.tacz.guns.resource.index.CommonGunIndex;
 import com.tacz.guns.resource.pojo.data.gun.Bolt;
@@ -24,7 +23,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
 import com.tacz.guns.legacy.util.ItemHandlers;
 import net.minecraftforge.fml.relauncher.Side;
-import com.tacz.guns.legacy.network.PacketDistributor;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -81,7 +79,8 @@ public class LivingEntityShoot {
             long alpha = GunTime.nowMillis() - data.baseTimestamp - timestamp;
             if (alpha < -300 || alpha > 300 + tickTime * 2) { // 允许 +- 300ms 的网络波动、窗口下限再扩大 2 个 tick time 时间(最坏情况射击会延迟2个 tick)
                 if (shooter instanceof EntityPlayerMP player) {
-                    NetworkHandler.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new ServerMessageSyncBaseTimestamp());
+                    // 1.12.2: with the round trip check of BaseTimestampSync
+                    com.tacz.guns.legacy.network.BaseTimestampSync.send(player);
                 }
                 return ShootResult.NETWORK_FAIL;
             }
