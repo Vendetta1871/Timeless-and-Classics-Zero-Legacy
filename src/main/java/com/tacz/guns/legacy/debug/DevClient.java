@@ -449,6 +449,8 @@ public final class DevClient {
      * inventory, a gun smith table placed and opened through the real block code, then the "Create" button packet
      * is sent exactly as {@code GunSmithTableScreen#addCraftButton} sends it. Logs the window ids on both sides and
      * the inventory before and after, then quits. Integrated server only.
+     * TACZ_AUTOTEST_CRAFT_BLOCK=<block id> (e.g. {@code tacz:attachment_workbench}): places the table with that
+     * BlockId; attachment and ammo recipes are rejected by the gun smith table's tabs and need their own workbench.
      *
      * @return true while the craft test runs (it replaces the shooting sequence)
      */
@@ -504,11 +506,27 @@ public final class DevClient {
                 }
                 net.minecraft.world.World world = player.world;
                 net.minecraft.util.math.BlockPos pos = new net.minecraft.util.math.BlockPos(player).south(2);
-                net.minecraft.block.Block block = com.tacz.guns.init.ModBlocks.GUN_SMITH_TABLE.get();
+                // TACZ_AUTOTEST_CRAFT_BLOCK: the workbench the recipe belongs to; attachment and ammo recipes live on
+                // their own workbenches, chosen by the BlockId tag of the placed item (the default is the gun smith
+                // table). The index's block is the physical block behind the id (workbench_a/b/c) and its item the
+                // tag-driven one; the default table's item locks its own id.
+                ResourceLocation tableId = com.tacz.guns.api.DefaultAssets.DEFAULT_BLOCK_ID;
+                String tableEnv = System.getenv("TACZ_AUTOTEST_CRAFT_BLOCK");
+                if (tableEnv != null) {
+                    tableId = new ResourceLocation(tableEnv.contains(":") ? tableEnv : com.tacz.guns.GunMod.MOD_ID + ":" + tableEnv);
+                }
+                net.minecraft.item.ItemBlock tableItem = com.tacz.guns.api.TimelessAPI.getCommonBlockIndex(tableId)
+                        .map(com.tacz.guns.resource.index.CommonBlockIndex::getBlock)
+                        .orElse(com.tacz.guns.init.ModItems.GUN_SMITH_TABLE.get());
+                net.minecraft.block.Block block = tableItem.getBlock();
                 net.minecraft.block.state.IBlockState state = block.getDefaultState();
                 world.setBlockState(pos, state);
-                block.onBlockPlacedBy(world, pos, state, player, com.tacz.guns.api.item.builder.BlockItemBuilder.create(com.tacz.guns.init.ModItems.GUN_SMITH_TABLE.get())
-                        .setId(com.tacz.guns.api.DefaultAssets.DEFAULT_BLOCK_ID).build());
+                block.onBlockPlacedBy(world, pos, state, player, com.tacz.guns.api.item.builder.BlockItemBuilder.create(tableItem)
+                        .setId(tableId).build());
+                net.minecraft.tileentity.TileEntity placedTe = world.getTileEntity(pos);
+                GunMod.LOGGER.info("[dev] craft: placed {} at {} te {} id {}", tableId, pos,
+                        placedTe == null ? "null" : placedTe.getClass().getSimpleName(),
+                        placedTe instanceof com.tacz.guns.block.entity.GunSmithTableBlockEntity te ? te.getId() : null);
                 GunMod.LOGGER.info("[dev] craft: recipe {} -> {}, inventory before: {}", recipeId, recipe.getOutput(), describeInventory(player));
             });
         } else if (tick == 20) {
@@ -543,6 +561,9 @@ public final class DevClient {
                     if (player != null) {
                         GunMod.LOGGER.info("[dev] craft: server openContainer={} windowId={}",
                                 player.openContainer.getClass().getSimpleName(), player.openContainer.windowId);
+                        if (player.openContainer instanceof com.tacz.guns.inventory.GunSmithTableMenu menu) {
+                            GunMod.LOGGER.info("[dev] craft: menu blockId={}", menu.getBlockId());
+                        }
                     }
                 });
                 com.tacz.guns.network.NetworkHandler.CHANNEL.sendToServer(new com.tacz.guns.network.message.ClientMessageCraft(recipeId, menuId));
