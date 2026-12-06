@@ -119,7 +119,10 @@ dependencies {
     // crawl pose from the TACZ crawl key (see com.tacz.guns.legacy.compat.AquaAcrobaticsCompat).
     // File 5225456 = 1.15.4, the last 1.12.2 build; the file the mod README suggests (3619657) predates that API
     compileOnly rfg.deobf('curse.maven:aquaacrobatics-321792:5225456')
-    runtimeOnly rfg.deobf('curse.maven:aquaacrobatics-321792:5225456')
+    // -PnoAquaAcrobatics runs the dev client without it (a mod set without its own sprint handling)
+    if (!project.hasProperty('noAquaAcrobatics')) {
+        runtimeOnly rfg.deobf('curse.maven:aquaacrobatics-321792:5225456')
+    }
     // optional: third-person gun animations from gun packs (compat/playeranimator)
     compileOnly rfg.deobf('zsjs110110-cpu:playeranimator-1.12.2:1.0.2-rc1-1.12.2')
     // -PwithPAL adds Player Animation Legacy (an EMF-based Fresh Animations player model, no API) to check that

@@ -206,6 +206,8 @@ public final class DevClient {
                         // remote server: the same setup through commands
                         String gun = System.getenv("TACZ_AUTOTEST_GUN");
                         mc.player.sendChatMessage("/gamemode 1");
+                        // the server world persists: a gun left in the hotbar by an earlier run would be used instead
+                        mc.player.sendChatMessage("/clear @p");
                         mc.player.sendChatMessage("/time set 6000");
                         mc.player.sendChatMessage("/tp @p ~ ~ ~ 0 0");
                         mc.player.sendChatMessage("/give @p tacz:modern_kinetic_gun 1 0 {GunId:\"tacz:" + (gun == null ? "ak47" : gun) + "\",GunCurrentAmmoCount:30}");
@@ -300,6 +302,9 @@ public final class DevClient {
                     return;
                 }
                 if (DevBlocksTest.run(mc)) {
+                    return;
+                }
+                if (DevInputTest.run(mc)) {
                     return;
                 }
                 if (ticks == 0 && targetKind().equals("dummy")) {
