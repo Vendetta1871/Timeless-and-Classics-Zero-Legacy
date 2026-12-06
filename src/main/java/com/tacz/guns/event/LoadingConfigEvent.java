@@ -5,6 +5,7 @@ import com.tacz.guns.config.util.AmmoBlockConfigRead;
 import com.tacz.guns.config.util.GunPegboardItemConfigRead;
 import com.tacz.guns.config.util.HeadShotAABBConfigRead;
 import com.tacz.guns.config.util.InteractKeyConfigRead;
+import com.tacz.guns.config.util.MaterialOverrideConfigRead;
 
 /**
  * 1.12.2 has no {@code ModConfigEvent}: {@link #onLoadingConfig()} is called by {@code GunMod} once the configs are
@@ -19,6 +20,7 @@ public class LoadingConfigEvent {
         HeadShotAABBConfigRead.init();
         InteractKeyConfigRead.init();
         GunPegboardItemConfigRead.init();
+        MaterialOverrideConfigRead.init();
     }
 
     /**
@@ -29,6 +31,7 @@ public class LoadingConfigEvent {
         HeadShotAABBConfigRead.init();
         InteractKeyConfigRead.init();
         GunPegboardItemConfigRead.init();
+        MaterialOverrideConfigRead.init();
 //            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> ClientGunPackDownloadManager::downloadClientGunPack);
     }
 }

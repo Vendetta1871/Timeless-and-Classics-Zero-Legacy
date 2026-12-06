@@ -66,7 +66,10 @@ work as in the original automatically.
   `tacz-rebalance.cfg` once (tracked by `defaults_version`); edited and removed entries stay as they are.
 - **Gunsmith recipes** from gun packs are read as is, but 1.20 tags are turned into OreDictionary entries
   (`forge:ingots/iron` → `ingotIron`). Materials that do not exist in 1.12.2 (copper, amethyst, netherite) are
-  unavailable without other mods, so such recipes cannot be crafted.
+  unavailable without other mods, so such recipes cannot be crafted. `MaterialOverrides` in `config/tacz-common.cfg`
+  maps such a material (an item id or a tag) to items other mods add, e.g. `forge:ingots/copper=modid:copper_ingot`;
+  crying obsidian and shroomlight come from [Unseen's Nether Backport](https://www.curseforge.com/minecraft/mc-mods/unseens-nether-backport)
+  out of the box.
 - **Crawling.** The swimming pose does not exist in 1.12.2, so there is no crawl key of our own. With
   [AquaAcrobatics](https://www.curseforge.com/minecraft/mc-mods/aqua-acrobatics) installed and its
   `Enable Toggle Crawling` option on, its own crawl key makes the player really crawl, and TACZ mirrors that pose

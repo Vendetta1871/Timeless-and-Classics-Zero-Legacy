@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import com.tacz.guns.GunMod;
+import com.tacz.guns.config.util.MaterialOverrideConfigRead;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.Ingredient;
@@ -30,7 +31,9 @@ import java.util.Map;
  *     <li>anything else goes to Forge's {@link CraftingHelper#getIngredient}, so 1.12.2 style JSON also works.</li>
  * </ul>
  * Items or tags that have no 1.12.2 counterpart (e.g. copper, amethyst, netherite) give an empty ingredient, which
- * makes the recipe uncraftable unless another mod adds those items to the ore dictionary.
+ * makes the recipe uncraftable unless another mod adds those items to the ore dictionary or the
+ * {@code [other].MaterialOverrides} config maps the material to them (see {@link MaterialOverrideConfigRead}); the
+ * config also wins over the maps below for every material it lists.
  */
 public final class LegacyIngredients {
     /**
@@ -113,7 +116,13 @@ public final class LegacyIngredients {
                 return fromTag(GsonHelper.getAsString(object, "tag"));
             }
             if (object.has("item") && !object.has("data") && !object.has("nbt") && !object.has("type")) {
-                ItemStack stack = flattenItem(GsonHelper.getAsString(object, "item"));
+                String id = GsonHelper.getAsString(object, "item");
+                // the config override first: it may map the material to several items, any of which crafts the recipe
+                Ingredient override = MaterialOverrideConfigRead.ingredient(id);
+                if (override != null) {
+                    return override;
+                }
+                ItemStack stack = flattenItem(id);
                 if (stack != null) {
                     return Ingredient.fromStacks(stack);
                 }
@@ -125,10 +134,18 @@ public final class LegacyIngredients {
 
     /**
      * The 1.12.2 stack for a 1.20.1 item id (wildcard meta where several 1.12 variants share the id), or
-     * {@code null} if the item does not exist.
+     * {@code null} if the item does not exist. A {@code [other].MaterialOverrides} entry for the id wins over the
+     * {@link #ITEMS} map; its first matching stack is returned.
      */
     @Nullable
     public static ItemStack flattenItem(String id) {
+        Ingredient override = MaterialOverrideConfigRead.ingredient(id);
+        if (override != null) {
+            ItemStack[] matching = override.getMatchingStacks();
+            if (matching.length > 0) {
+                return matching[0].copy();
+            }
+        }
         String mapped = ITEMS.getOrDefault(new ResourceLocation(id).toString(), id);
         return parseStack(mapped);
     }
@@ -145,6 +162,11 @@ public final class LegacyIngredients {
     }
 
     public static Ingredient fromTag(String tag) {
+        // the config override first: it may map the tag to items another mod adds
+        Ingredient override = MaterialOverrideConfigRead.ingredient(tag);
+        if (override != null) {
+            return override;
+        }
         ResourceLocation id = new ResourceLocation(tag);
         String key = id.toString();
         String ore = TAG_ORES.get(key);
