@@ -1,5 +1,6 @@
 package com.tacz.guns.client.gameplay;
 
+import com.tacz.guns.GunMod;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.animation.statemachine.AnimationStateMachine;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
@@ -43,6 +44,8 @@ import java.util.function.Predicate;
 
 public class LocalPlayerShoot {
     private static final Predicate<IGunOperator> SHOOT_LOCKED_CONDITION = operator -> operator.getSynShootCoolDown() > 0;
+    // 1.12.2: dev-only log (TACZ_AUTOTEST_INPUT), same gate as the shot/bolt rejection logs.
+    private static final boolean DEV_TIMESYNC_LOG = System.getenv("TACZ_AUTOTEST_INPUT") != null;
     private final LocalPlayerDataHolder data;
     private final EntityPlayerSP player;
 
@@ -306,8 +309,17 @@ public class LocalPlayerShoot {
                 // 记录新的开火时间戳
                 data.clientLastShootTimestamp = data.clientShootTimestamp;
                 data.clientShootTimestamp = GunTime.nowMillis();
+                // 1.12.2: when the base timestamp is unset (the join sync never arrived or was lost while
+                // the client world was loading) the difference would be an absolute clock value the server
+                // rejects with NETWORK_FAIL; send the sentinel instead so the server re-syncs the base.
+                long relativeTimestamp = data.clientBaseTimestamp < 0
+                        ? ClientMessagePlayerShoot.SYNC_REQUEST_TIMESTAMP
+                        : data.clientShootTimestamp - data.clientBaseTimestamp;
+                if (DEV_TIMESYNC_LOG) {
+                    GunMod.LOGGER.info("[dev] timesync: client shot sent baseTimestamp={} relativeTimestamp={}", data.clientBaseTimestamp, relativeTimestamp);
+                }
                 // 发送开火的数据包，通知服务器
-                NetworkHandler.CHANNEL.sendToServer(new ClientMessagePlayerShoot(data.clientShootTimestamp - data.clientBaseTimestamp, chargeProgress));
+                NetworkHandler.CHANNEL.sendToServer(new ClientMessagePlayerShoot(relativeTimestamp, chargeProgress));
             }
 
             // todo 需要检查

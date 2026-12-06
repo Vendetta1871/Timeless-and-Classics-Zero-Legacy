@@ -12,10 +12,22 @@ import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.network.message.ClientMessagePlayerBoltGun;
 import com.tacz.guns.resource.pojo.data.gun.Bolt;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
+import com.tacz.guns.util.time.GunTime;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.item.ItemStack;
 
+import java.util.function.Predicate;
+
 public class LocalPlayerBolt {
+    /**
+     * 1.12.2: the state lock held while a bolt request is in flight. Kept as a constant so {@link #tickAutoBolt()}
+     * can recognise and release it when the server never confirms the bolt.
+     */
+    private static final Predicate<IGunOperator> BOLT_LOCKED_CONDITION = IGunOperator::getSynIsBolting;
+    /** 1.12.2: how long the client waits for the server to confirm a bolt request before dropping the prediction. */
+    private static final long BOLT_REQUEST_TIMEOUT_MILLIS = 500L;
+    /** 1.12.2: when the last bolt request was sent to the server; -1 when no request was sent. */
+    private long boltRequestTimestamp = -1L;
     private final LocalPlayerDataHolder data;
     private final EntityPlayerSP player;
 
@@ -30,6 +42,12 @@ public class LocalPlayerBolt {
             return;
         }
         if (data.isBolting) {
+            return;
+        }
+        // 1.12.2: mirror the server's IS_DRAWING check with the client's own draw timestamp (the synced draw
+        // cooldown is stale right after a draw). A request sent while the client is still drawing is ignored by
+        // the server, which would leave the client waiting for a bolt that never starts.
+        if (GunTime.nowMillis() - data.clientDrawTimestamp < 0) {
             return;
         }
         ItemStack mainHandItem = player.getHeldItemMainhand();
@@ -66,10 +84,13 @@ public class LocalPlayerBolt {
                 return;
             }
             // 锁上状态锁
-            data.lockState(IGunOperator::getSynIsBolting);
+            data.lockState(BOLT_LOCKED_CONDITION);
             data.isBolting = true;
             // 发包通知服务器
             NetworkHandler.CHANNEL.sendToServer(new ClientMessagePlayerBoltGun());
+            // 1.12.2: remember when the request was sent; if the server does not confirm the bolt within
+            // BOLT_REQUEST_TIMEOUT_MILLIS, tickAutoBolt() drops the prediction so the request can be resent.
+            boltRequestTimestamp = GunTime.nowMillis();
             // 播放动画和音效
             AnimationStateMachine<?> animationStateMachine = display.getAnimationStateMachine();
             if (animationStateMachine != null) {
@@ -93,6 +114,16 @@ public class LocalPlayerBolt {
             // 对于客户端来说，膛内弹药被填入的状态同步到客户端的瞬间，bolt 过程才算完全结束
             if (iGun.hasBulletInBarrel(mainHandItem)) {
                 data.isBolting = false;
+            } else if (!IGunOperator.fromLivingEntity(player).getSynIsBolting()
+                    && GunTime.nowMillis() - boltRequestTimestamp > BOLT_REQUEST_TIMEOUT_MILLIS) {
+                // 1.12.2: the barrel only fills while the server bolts, so when the server declined the request
+                // (draw cooldown, shoot cooldown, ...) the client would stay in the bolting state forever. Drop the
+                // unconfirmed prediction and release its state lock so bolt() resends the request on the next tick.
+                data.isBolting = false;
+                if (data.lockedCondition == BOLT_LOCKED_CONDITION) {
+                    data.clientStateLock = false;
+                    data.lockedCondition = null;
+                }
             }
         }
     }

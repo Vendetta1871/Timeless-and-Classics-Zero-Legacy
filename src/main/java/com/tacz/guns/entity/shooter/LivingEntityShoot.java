@@ -1,5 +1,6 @@
 package com.tacz.guns.entity.shooter;
 
+import com.tacz.guns.GunMod;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.entity.ShootResult;
@@ -9,6 +10,7 @@ import com.tacz.guns.api.item.gun.AbstractGunItem;
 import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.config.sync.SyncConfig;
 import com.tacz.guns.network.NetworkHandler;
+import com.tacz.guns.network.message.ClientMessagePlayerShoot;
 import com.tacz.guns.network.message.event.ServerMessageGunShoot;
 import com.tacz.guns.resource.index.CommonGunIndex;
 import com.tacz.guns.resource.pojo.data.gun.Bolt;
@@ -29,6 +31,8 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 public class LivingEntityShoot {
+    // 1.12.2: dev-only log (TACZ_AUTOTEST_INPUT), same gate as the shot/bolt rejection logs.
+    private static final boolean DEV_TIMESYNC_LOG = System.getenv("TACZ_AUTOTEST_INPUT") != null;
     private final EntityLivingBase shooter;
     private final ShooterDataHolder data;
     private final LivingEntityDrawGun draw;
@@ -48,6 +52,18 @@ public class LivingEntityShoot {
     }
 
     private ShootResult shoot(Supplier<Float> pitch, Supplier<Float> yaw, long timestamp, float chargeProgress, boolean hasChargeContext) {
+        // 1.12.2: the client's base timestamp was unset when it fired (the join sync never arrived or was
+        // lost while the client world was loading), so it sent the sentinel instead of a relative
+        // timestamp. Re-sync the base and decline the shot; the client's next shot carries a valid base.
+        if (timestamp == ClientMessagePlayerShoot.SYNC_REQUEST_TIMESTAMP) {
+            if (shooter instanceof EntityPlayerMP player) {
+                com.tacz.guns.legacy.network.BaseTimestampSync.send(player);
+            }
+            if (DEV_TIMESYNC_LOG) {
+                GunMod.LOGGER.info("[dev] timesync: server declined shot, client base unset (sentinel timestamp)");
+            }
+            return ShootResult.NETWORK_FAIL;
+        }
         if (data.currentGunItem == null) {
             return ShootResult.NOT_DRAW;
         }
@@ -78,6 +94,10 @@ public class LivingEntityShoot {
             double tickTime = Math.max(server.tickTimeArray[server.getTickCounter() % 100] * 1.0E-6D, 50);
             long alpha = GunTime.nowMillis() - data.baseTimestamp - timestamp;
             if (alpha < -300 || alpha > 300 + tickTime * 2) { // 允许 +- 300ms 的网络波动、窗口下限再扩大 2 个 tick time 时间(最坏情况射击会延迟2个 tick)
+                if (DEV_TIMESYNC_LOG) {
+                    GunMod.LOGGER.info("[dev] timesync: server NETWORK_FAIL alpha={} nowMillis={} baseTimestamp={} timestamp={}",
+                            alpha, GunTime.nowMillis(), data.baseTimestamp, timestamp);
+                }
                 if (shooter instanceof EntityPlayerMP player) {
                     // 1.12.2: with the round trip check of BaseTimestampSync
                     com.tacz.guns.legacy.network.BaseTimestampSync.send(player);

@@ -129,6 +129,10 @@ public class NetworkHandler {
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(ID_COUNT.getAndIncrement(), ServerMessageGunUnload.class, ServerMessageGunUnload::encode, ServerMessageGunUnload::decode, ServerMessageGunUnload::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        // 1.12.2: the client asks for a fresh sync when its base timestamp is unset (see the message class).
+        // Registered last so the ids of the messages above (and of earlier releases) do not shift.
+        CHANNEL.registerMessage(ID_COUNT.getAndIncrement(), ClientMessageRequestBaseTimestampSync.class, ClientMessageRequestBaseTimestampSync::encode, ClientMessageRequestBaseTimestampSync::decode, ClientMessageRequestBaseTimestampSync::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
 
         // 1.12.2: no login phase, so there is nothing to acknowledge (Acknowledge is not ported)
 //        registerAcknowledge();

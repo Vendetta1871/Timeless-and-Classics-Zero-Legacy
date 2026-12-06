@@ -1,5 +1,6 @@
 package com.tacz.guns.entity.shooter;
 
+import com.tacz.guns.GunMod;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.item.gun.AbstractGunItem;
@@ -13,6 +14,9 @@ import net.minecraft.item.ItemStack;
 import java.util.Optional;
 
 public class LivingEntityBolt {
+    // 1.12.2: dev-only rejection log (TACZ_AUTOTEST_INPUT), like DevShotLog.ENABLED. Upstream returns silently, so a
+    // declined bolt request is invisible in the autotest log.
+    private static final boolean DEV_REJECT_LOG = System.getenv("TACZ_AUTOTEST_INPUT") != null;
     private final ShooterDataHolder data;
     private final LivingEntityDrawGun draw;
     private final LivingEntityShoot shoot;
@@ -37,18 +41,22 @@ public class LivingEntityBolt {
         TimelessAPI.getCommonGunIndex(gunId).ifPresent(gunIndex -> {
             // 判断是否正在射击冷却
             if (shoot.getShootCoolDown() != 0) {
+                logBoltReject("COOL_DOWN", gunId);
                 return;
             }
             // 检查是否正在换弹
             if (data.reloadStateType.isReloading()) {
+                logBoltReject("IS_RELOADING", gunId);
                 return;
             }
             // 检查是否在切枪
             if (draw.getDrawCoolDown() != 0) {
+                logBoltReject("IS_DRAWING", gunId);
                 return;
             }
             // 检查是否在拉栓
             if (data.isBolting) {
+                logBoltReject("IS_BOLTING", gunId);
                 return;
             }
             IGunOperator gunOperator = IGunOperator.fromLivingEntity(shooter);
@@ -64,14 +72,17 @@ public class LivingEntityBolt {
             boolean noAmmo = useInventoryAmmo && !hasInventoryAmmo ||
                     !useInventoryAmmo && iGun.getCurrentAmmoCount(currentGunItem) < 1;
             if (boltType != Bolt.MANUAL_ACTION) {
+                logBoltReject("NOT_MANUAL_ACTION", gunId);
                 return;
             }
             // 检查是否有弹药在枪膛内
             if (hasAmmoInBarrel) {
+                logBoltReject("BARREL_FULL", gunId);
                 return;
             }
             // 检查弹匣内是否有子弹
             if (noAmmo) {
+                logBoltReject("NO_AMMO", gunId);
                 return;
             }
             data.boltTimestamp = GunTime.nowMillis();
@@ -80,6 +91,17 @@ public class LivingEntityBolt {
                 gunOperator.aim(false);
             }
         });
+    }
+
+    /**
+     * 1.12.2: log a bolt request the server declines (TACZ_AUTOTEST_INPUT only). The client predicts a bolt when it
+     * sends the request, so an unlogged decline leaves the client waiting for a bolt that never starts.
+     */
+    private void logBoltReject(String reason, ResourceLocation gunId) {
+        if (!DEV_REJECT_LOG) {
+            return;
+        }
+        GunMod.LOGGER.info("[dev] reject: bolt {} gun={} shooter={}", reason, gunId, shooter.getName());
     }
 
     public void tickBolt() {
